@@ -333,7 +333,8 @@ class CenterFormerBboxHead(nn.Module):
 
             batch, _, H, W = preds_dict['hm'].size()
 
-            ys, xs = torch.meshgrid([torch.arange(0, H), torch.arange(0, W)])
+            ys, xs = torch.meshgrid(
+                [torch.arange(0, H), torch.arange(0, W)], indexing='ij')
             ys = ys.view(1, H, W).repeat(batch, 1, 1).to(batch_score)
             xs = xs.view(1, H, W).repeat(batch, 1, 1).to(batch_score)
 
@@ -509,7 +510,8 @@ def _circle_nms(boxes, min_radius, post_max_size=83):
 def get_box(pred_boxs, order, test_cfg, H, W):
     batch = pred_boxs.shape[0]
     obj_num = order.shape[1]
-    ys, xs = torch.meshgrid([torch.arange(0, H), torch.arange(0, W)])
+    ys, xs = torch.meshgrid(
+        [torch.arange(0, H), torch.arange(0, W)], indexing='ij')
     ys = ys.view(1, H, W).repeat(batch, 1, 1).to(pred_boxs)
     xs = xs.view(1, H, W).repeat(batch, 1, 1).to(pred_boxs)
 
@@ -536,7 +538,8 @@ def get_box(pred_boxs, order, test_cfg, H, W):
 def get_box_gt(gt_boxs, order, test_cfg, H, W):
     batch = gt_boxs.shape[0]
     obj_num = order.shape[1]
-    ys, xs = torch.meshgrid([torch.arange(0, H), torch.arange(0, W)])
+    ys, xs = torch.meshgrid(
+        [torch.arange(0, H), torch.arange(0, W)], indexing='ij')
     ys = ys.view(1, H, W).repeat(batch, 1, 1).to(gt_boxs)
     xs = xs.view(1, H, W).repeat(batch, 1, 1).to(gt_boxs)
 

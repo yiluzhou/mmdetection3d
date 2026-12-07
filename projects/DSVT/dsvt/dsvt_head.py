@@ -131,7 +131,8 @@ class DSVTCenterHead(CenterHead):
                 0, H, device=batch_center.device, dtype=batch_center.dtype),
             torch.arange(
                 0, W, device=batch_center.device, dtype=batch_center.dtype)
-        ])
+        ],
+                                indexing='ij')
         ys = ys.view(1, H, W).repeat(batch_size, 1, 1)
         xs = xs.view(1, H, W).repeat(batch_size, 1, 1)
         xs = xs.view(batch_size, -1, 1) + batch_center[:, :, 0:1]

@@ -232,7 +232,9 @@ class BaseDecoderRPN(nn.Module):
             neighbor_coords = torch.arange(-(k // 2), (k // 2) + 1)
             neighbor_coords = torch.flatten(
                 torch.stack(
-                    torch.meshgrid([neighbor_coords, neighbor_coords]), dim=0),
+                    torch.meshgrid([neighbor_coords, neighbor_coords],
+                                   indexing='ij'),
+                    dim=0),
                 1,
             )  # [2, k]
             neighbor_coords = (neighbor_coords.permute(
@@ -283,7 +285,9 @@ class BaseDecoderRPN(nn.Module):
             neighbor_coords = torch.arange(-(k // 2), (k // 2) + 1)
             neighbor_coords = torch.flatten(
                 torch.stack(
-                    torch.meshgrid([neighbor_coords, neighbor_coords]), dim=0),
+                    torch.meshgrid([neighbor_coords, neighbor_coords],
+                                   indexing='ij'),
+                    dim=0),
                 1,
             )  # [2, k]
             neighbor_coords = (neighbor_coords.permute(

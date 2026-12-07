@@ -206,7 +206,8 @@ class Anchor3DRangeGenerator(object):
         rotations = torch.tensor(rotations, device=device)
 
         # torch.meshgrid default behavior is 'id', np's default is 'xy'
-        rets = torch.meshgrid(x_centers, y_centers, z_centers, rotations)
+        rets = torch.meshgrid(
+            x_centers, y_centers, z_centers, rotations, indexing='ij')
         # torch.meshgrid returns a tuple rather than list
         rets = list(rets)
         tile_shape = [1] * 5
@@ -324,9 +325,12 @@ class AlignedAnchor3DRangeGenerator(Anchor3DRangeGenerator):
             x_centers += x_shift
 
         # torch.meshgrid default behavior is 'id', np's default is 'xy'
-        rets = torch.meshgrid(x_centers[:feature_size[2]],
-                              y_centers[:feature_size[1]],
-                              z_centers[:feature_size[0]], rotations)
+        rets = torch.meshgrid(
+            x_centers[:feature_size[2]],
+            y_centers[:feature_size[1]],
+            z_centers[:feature_size[0]],
+            rotations,
+            indexing='ij')
 
         # torch.meshgrid returns a tuple rather than list
         rets = list(rets)

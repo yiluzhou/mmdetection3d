@@ -380,7 +380,7 @@ def voxel_sample(voxel_features: Tensor,
     hs = (torch.linspace(0, h_out - 1, h_out) * downsample_factor).to(device)
     depths = depth_samples[::downsample_factor]
     num_depths = len(depths)
-    ds_3d, ys_3d, xs_3d = torch.meshgrid(depths, hs, ws)
+    ds_3d, ys_3d, xs_3d = torch.meshgrid(depths, hs, ws, indexing='ij')
     # grid: (D, H_out, W_out, 3) -> (D*H_out*W_out, 3)
     grid = torch.stack([xs_3d, ys_3d, ds_3d], dim=-1).view(-1, 3)
     # recover the coordinates in the canonical space
