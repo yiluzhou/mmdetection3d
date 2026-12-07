@@ -23,8 +23,9 @@ version_file = 'mmdet3d/version.py'
 
 def get_version():
     with open(version_file, 'r') as f:
-        exec(compile(f.read(), version_file, 'exec'))
-    return locals()['__version__']
+        version_ns = {}
+        exec(compile(f.read(), version_file, 'exec'), version_ns)
+    return version_ns['__version__']
 
 
 def make_cuda_ext(name,
@@ -144,7 +145,9 @@ def add_mim_extention():
     """
 
     # parse installment mode
-    if 'develop' in sys.argv:
+    # `editable_wheel` is what PEP 660 editable installs (pip>=21.3 with
+    # setuptools>=64) run instead of `develop`.
+    if 'develop' in sys.argv or 'editable_wheel' in sys.argv:
         # installed by `pip install -e .`
         if platform.system() == 'Windows':
             # set `copy` mode here since symlink fails on Windows.
@@ -202,7 +205,8 @@ if __name__ == '__main__':
         author_email='zwwdev@gmail.com',
         keywords='computer vision, 3D object detection',
         url='https://github.com/open-mmlab/mmdetection3d',
-        packages=find_packages(exclude=('configs', 'tools', 'demo')),
+        packages=find_packages(
+            exclude=('configs', 'tools', 'demo', 'tests', 'tests.*')),
         include_package_data=True,
         classifiers=[
             'Development Status :: 5 - Production/Stable',
