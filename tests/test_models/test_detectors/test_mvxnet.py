@@ -23,7 +23,10 @@ class TestMVXNet(unittest.TestCase):
         model = MODELS.build(mvx_net_cfg)
         num_gt_instance = 1
         packed_inputs = create_detector_inputs(
-            with_img=False, num_gt_instance=num_gt_instance, points_feat_dim=4)
+            with_img=True,
+            img_size=64,
+            num_gt_instance=num_gt_instance,
+            points_feat_dim=4)
 
         if torch.cuda.is_available():
 
