@@ -304,8 +304,13 @@ def rotate_iou_kernel_eval(N,
     row_start = cuda.blockIdx.x
     col_start = cuda.blockIdx.y
     tx = cuda.threadIdx.x
-    row_size = min(N - row_start * threadsPerBlock, threadsPerBlock)
-    col_size = min(K - col_start * threadsPerBlock, threadsPerBlock)
+    # Not min(): Numba 0.61+ fails to compile the built-in min() for CUDA
+    row_size = N - row_start * threadsPerBlock
+    if row_size > threadsPerBlock:
+        row_size = threadsPerBlock
+    col_size = K - col_start * threadsPerBlock
+    if col_size > threadsPerBlock:
+        col_size = threadsPerBlock
     block_boxes = cuda.shared.array(shape=(64 * 5, ), dtype=numba.float32)
     block_qboxes = cuda.shared.array(shape=(64 * 5, ), dtype=numba.float32)
 
