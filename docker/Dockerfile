@@ -1,40 +1,35 @@
-ARG PYTORCH="1.9.0"
-ARG CUDA="11.1"
-ARG CUDNN="8"
+ARG PYTORCH="2.15.0"
+ARG CUDA="13.4"
+ARG CUDNN="9"
 
 FROM pytorch/pytorch:${PYTORCH}-cuda${CUDA}-cudnn${CUDNN}-devel
 
-ENV TORCH_CUDA_ARCH_LIST="6.0 6.1 7.0 7.5 8.0 8.6+PTX" \
-    TORCH_NVCC_FLAGS="-Xfatbin -compress-all" \
-    CMAKE_PREFIX_PATH="$(dirname $(which conda))/../" \
-    FORCE_CUDA="1"
+# GitHub account and branches that hold the modernized OpenMMLab repositories:
+# MMDET3D_BRANCH for MMDetection3D, BRANCH for MMEngine, MMCV and MMDetection
+ARG FORK="https://github.com/yiluzhou"
+ARG BRANCH="modernize-2026"
+ARG MMDET3D_BRANCH="modernize-2026"
 
-# Avoid Public GPG key error
-# https://github.com/NVIDIA/nvidia-docker/issues/1631
-RUN rm /etc/apt/sources.list.d/cuda.list \
-    && rm /etc/apt/sources.list.d/nvidia-ml.list \
-    && apt-key del 7fa2af80 \
-    && apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/3bf863cc.pub \
-    && apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/machine-learning/repos/ubuntu1804/x86_64/7fa2af80.pub
+# GPUs to compile the mmcv operators for; CUDA 13 supports compute
+# capability 7.5 (Turing) and newer. Pass one value, e.g.
+# --build-arg TORCH_CUDA_ARCH_LIST=8.6, for a faster build.
+ARG TORCH_CUDA_ARCH_LIST="7.5 8.0 8.6 8.9 9.0 10.0 12.0+PTX"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST}"
+ENV TORCH_NVCC_FLAGS="-Xfatbin -compress-all"
+ENV FORCE_CUDA="1"
+ENV MAX_JOBS="8"
+# PyTorch 2.12+ images install PyTorch into the system Python 3.12, which is
+# marked externally managed; installing next to it is intended in this image
+ENV PIP_BREAK_SYSTEM_PACKAGES="1"
 
-# (Optional, use Mirror to speed up downloads)
-# RUN sed -i 's/http:\/\/archive.ubuntu.com\/ubuntu\//http:\/\/mirrors.aliyun.com\/ubuntu\//g' /etc/apt/sources.list && \
-#    pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
-
-# Install the required packages
-RUN apt-get update \
-    && apt-get install -y ffmpeg libsm6 libxext6 git ninja-build libglib2.0-0 libsm6 libxrender-dev libxext6 \
+# libgl1, libgomp1: opencv-python and open3d need them
+RUN apt-get update && apt-get install -y --no-install-recommends git libglib2.0-0 libgl1 libgomp1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Install MMEngine, MMCV and MMDetection
-RUN pip install openmim && \
-    mim install "mmengine" "mmcv>=2.0.0rc4" "mmdet>=3.0.0"
-
-# Install MMDetection3D
-RUN conda clean --all \
-    && git clone https://github.com/open-mmlab/mmdetection3d.git -b dev-1.x /mmdetection3d \
-    && cd /mmdetection3d \
-    && pip install --no-cache-dir -e .
-
+# Install MMDetection3D and its dependencies from source
+RUN git clone -b ${MMDET3D_BRANCH} ${FORK}/mmdetection3d.git /mmdetection3d
 WORKDIR /mmdetection3d
+RUN FORK=${FORK} BRANCH=${BRANCH} bash .github/workflows/scripts/install_deps.sh \
+    && pip install --no-cache-dir --no-build-isolation -e . \
+    && pip cache purge
