@@ -1,6 +1,8 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 import argparse
+import sys
 import time
+from os import path as osp
 
 import torch
 from mmengine import Config
@@ -9,7 +11,12 @@ from mmengine.registry import init_default_scope
 from mmengine.runner import Runner, autocast, load_checkpoint
 
 from mmdet3d.registry import MODELS
-from tools.misc.fuse_conv_bn import fuse_module
+
+# ``tools`` is imported from the repository root, which an editable install
+# (PEP 660) does not put on sys.path
+sys.path.insert(0,
+                osp.dirname(osp.dirname(osp.dirname(osp.abspath(__file__)))))
+from tools.misc.fuse_conv_bn import fuse_module  # noqa: E402
 
 
 def parse_args():

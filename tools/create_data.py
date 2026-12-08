@@ -1,17 +1,25 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 import argparse
+import sys
 from os import path as osp
 
 from mmengine import print_log
 
-from tools.dataset_converters import indoor_converter as indoor
-from tools.dataset_converters import kitti_converter as kitti
-from tools.dataset_converters import lyft_converter as lyft_converter
-from tools.dataset_converters import nuscenes_converter as nuscenes_converter
-from tools.dataset_converters import semantickitti_converter
-from tools.dataset_converters.create_gt_database import (
+# ``tools`` is imported from the repository root, which an editable install
+# (PEP 660) does not put on sys.path
+sys.path.insert(0, osp.dirname(osp.dirname(osp.abspath(__file__))))
+
+from tools.dataset_converters import indoor_converter as indoor  # noqa: E402
+from tools.dataset_converters import kitti_converter as kitti  # noqa: E402
+from tools.dataset_converters import \
+    lyft_converter as lyft_converter  # noqa: E402
+from tools.dataset_converters import \
+    nuscenes_converter as nuscenes_converter  # noqa: E402
+from tools.dataset_converters import semantickitti_converter  # noqa: E402
+from tools.dataset_converters.create_gt_database import (  # noqa: E402
     GTDatabaseCreater, create_groundtruth_database)
-from tools.dataset_converters.update_infos_to_v2 import update_pkl_infos
+from tools.dataset_converters.update_infos_to_v2 import \
+    update_pkl_infos  # noqa: E402
 
 
 def kitti_data_prep(root_path,
