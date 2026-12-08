@@ -1,5 +1,193 @@
 # Get Started
 
+## Python 3.13+ and PyTorch 2.10+ (modernize-2026 branch)
+
+The `modernize-2026` branch runs on Python 3.13 and 3.14, PyTorch 2.10 to
+2.15, CUDA 13, NumPy 2 and OpenCV 5. The released MMEngine, MMCV and
+MMDetection packages do not support this stack, and MMCV publishes no wheels
+for it, so all three are built from their `modernize-2026` branches. The
+sections after this one describe the older stack and do not apply to this
+branch.
+
+Tested combinations (Linux, RTX 3090):
+
+| Python | PyTorch | torchvision | CUDA |
+| ------ | ------- | ----------- | ---- |
+| 3.13   | 2.15.0  | 0.29.2      | 13.4 |
+| 3.13   | 2.10.0  | 0.25.0      | CPU  |
+| 3.14   | 2.15.0  | 0.29.2      | CPU  |
+
+Checked against MMDetection3D 1.4.0 on Python 3.8 and PyTorch 2.0 (MMCV
+2.1.0, MMDetection 3.2.0, NumPy 1.26):
+
+- The unit tests pass, on CPU and GPU.
+- All 161 configs load and build their models the same way (the few that
+  fail do so on both: they need optional packages such as TorchSparse or
+  MinkowskiEngine, or compiled operators of their project folders).
+- `tools/create_data.py` produces the same ground-truth databases (byte for
+  byte) and the same info files (up to the last bit of a few floats) for
+  KITTI and nuScenes.
+- Released models give the same results: PointPillars and CenterPoint on
+  nuScenes (v1.0-mini) within 0.0001 NDS, FCOS3D within 0.0003 NDS,
+  PointPillars and SECOND on KITTI within 0.16 AP. SMOKE on KITTI differs by
+  up to 1.25 AP per class and difficulty, because OpenCV 5 resamples images
+  slightly differently in `cv2.warpAffine` (7 % of the pixels change by up to
+  5 grey levels); fed the same images, the two versions give the same boxes.
+
+There are three ways to set it up; pick one: [Conda](#conda), [uv](#uv)
+or [Docker](#docker).
+
+### Before you start
+
+- **Operating system:** Linux, or Windows through WSL2 (tested on Ubuntu
+  under WSL2).
+- **GPU and driver:** an NVIDIA GPU of compute capability 7.5 or newer
+  (Turing, RTX 20 series, and later; CUDA 13 no longer supports older GPUs)
+  and a driver for CUDA 13 (release 580 or newer). Check with
+  `nvidia-smi --query-gpu=name,compute_cap --format=csv`. Under WSL2,
+  install the driver on Windows only.
+- **Tools (Conda and uv):** `git`, a C++ compiler (`sudo apt install build-essential`
+  on Ubuntu) and a CUDA 13 toolkit, to compile MMCV's CUDA operators (10 to
+  30 minutes).
+
+`TORCH_CUDA_ARCH_LIST` sets the GPU architectures MMCV is compiled for: your
+GPU's compute capability, for example `7.5` (RTX 20 series, T4), `8.0`
+(A100), `8.6` (RTX 30 series), `8.9` (RTX 40 series, L4), `9.0` (H100) or
+`12.0` (RTX 50 series); several values separated by spaces build for each.
+
+### Conda
+
+```shell
+conda create --name mmdet3d python=3.13 -y
+conda activate mmdet3d
+
+# a CUDA 13 toolkit for compiling MMCV, from Conda or one on the system
+conda install -y cuda-toolkit=13.4
+export CUDA_HOME=$CONDA_PREFIX
+
+pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu134
+python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
+
+export TORCH_CUDA_ARCH_LIST="8.6"   # your GPU
+export MAX_JOBS=8                    # parallel compile jobs; lower it if memory runs out
+pip install -U pip setuptools wheel ninja numpy opencv-python-headless
+pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@modernize-2026"
+FORCE_CUDA=1 pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@modernize-2026"
+pip install --no-build-isolation "mmdet @ git+https://github.com/yiluzhou/mmdetection.git@modernize-2026"
+
+git clone -b modernize-2026 https://github.com/yiluzhou/mmdetection3d.git
+cd mmdetection3d
+pip install -r requirements/runtime.txt
+pip install --no-deps nuscenes-devkit==1.2.0
+pip install --no-build-isolation -e .
+```
+
+The PyTorch check should print `2.15.0+cu134 13.4 True`. To use a CUDA
+toolkit installed on the system instead of Conda's, skip the
+`conda install` line, set `CUDA_HOME` to it (for example
+`/usr/local/cuda-13.4`) and add `$CUDA_HOME/bin` to `PATH`.
+
+`--no-build-isolation` is needed because the `setup.py` files of MMCV,
+MMDetection and MMDetection3D import PyTorch. nuscenes-devkit 1.2.0 pins
+NumPy 1 and an older Shapely but works with NumPy 2: `--no-deps` skips its
+pins, and `requirements/runtime.txt` lists its other dependencies.
+
+### uv
+
+With a CUDA 13 toolkit installed on the system:
+
+```shell
+export CUDA_HOME=/usr/local/cuda-13.4   # or wherever your toolkit is
+export PATH=$CUDA_HOME/bin:$PATH
+
+git clone -b modernize-2026 https://github.com/yiluzhou/mmdetection3d.git
+cd mmdetection3d
+uv venv --python 3.13
+source .venv/bin/activate
+
+uv pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu134
+export TORCH_CUDA_ARCH_LIST="8.6"   # your GPU
+export MAX_JOBS=8
+uv pip install setuptools wheel ninja numpy opencv-python-headless
+uv pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@modernize-2026"
+FORCE_CUDA=1 uv pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@modernize-2026"
+uv pip install --no-build-isolation "mmdet @ git+https://github.com/yiluzhou/mmdetection.git@modernize-2026"
+uv pip install -r requirements/runtime.txt
+uv pip install --no-deps nuscenes-devkit==1.2.0
+uv pip install --no-build-isolation -e .
+```
+
+### Docker
+
+Only Docker and the NVIDIA driver are needed on the host. Set up Docker
+with GPU access as described in MMSegmentation's
+[Docker](https://github.com/yiluzhou/mmsegmentation/blob/modernize-2026/docs/en/get_started.md#docker)
+section, then build the image from the
+[Dockerfile](https://github.com/yiluzhou/mmdetection3d/blob/modernize-2026/docker/Dockerfile)
+(PyTorch 2.15.0, CUDA 13.4), which builds MMEngine, MMCV, MMDetection and
+MMDetection3D from their branches on GitHub:
+
+```shell
+git clone -b modernize-2026 https://github.com/yiluzhou/mmdetection3d.git
+cd mmdetection3d
+docker build -t mmdetection3d --build-arg TORCH_CUDA_ARCH_LIST=8.6 docker/
+docker run --gpus all --shm-size=8g -it \
+    -v /path/to/datasets:/mmdetection3d/data \
+    -v $PWD/work_dirs:/mmdetection3d/work_dirs \
+    mmdetection3d
+```
+
+Without `TORCH_CUDA_ARCH_LIST`, MMCV is built for every GPU CUDA 13
+supports, which takes much longer. Rebuild with `--no-cache` to pick up new
+commits.
+
+### Optional: spconv
+
+Voxel models with sparse convolution (SECOND, CenterPoint, PV-RCNN, ...)
+run with MMCV's sparse convolution operators. [spconv](https://github.com/traveller59/spconv)
+is faster and is used when installed; its CUDA 12.6 build works with
+PyTorch's CUDA 13 builds, because it ships its own CUDA libraries:
+
+```shell
+pip install spconv-cu126
+```
+
+Both give the same results (checked with CenterPoint on nuScenes).
+
+### Check the installation
+
+```shell
+wget https://download.openmmlab.com/mmdetection3d/v1.0.0_models/pointpillars/hv_pointpillars_secfpn_6x8_160e_kitti-3d-car/hv_pointpillars_secfpn_6x8_160e_kitti-3d-car_20220331_134606-d42d15ed.pth
+python demo/pcd_demo.py demo/data/kitti/000008.bin \
+    configs/pointpillars/pointpillars_hv_secfpn_8xb6-160e_kitti-3d-car.py \
+    hv_pointpillars_secfpn_6x8_160e_kitti-3d-car_20220331_134606-d42d15ed.pth
+```
+
+writes `outputs/preds/000008.json` with ten cars, the best with a score of
+about 0.97 (add `--device cpu` without a GPU, `--show` to view them with Open3D).
+Then prepare data as described in [Dataset Preparation](./user_guides/dataset_prepare.md)
+and train or test as in [Train and test](./user_guides/train_test.md). To
+run models with ONNX Runtime or TensorRT, see
+[Model Deployment](./user_guides/model_deployment.md).
+
+### Notes
+
+- **KITTI evaluation on WSL2:** the KITTI metric computes rotated box
+  overlaps with Numba on the GPU. If Numba fails there with
+  `CUDA_ERROR_NO_DEVICE` or `Unsupported .version`, a Linux NVIDIA driver
+  package (`libnvidia-compute-*`) is installed inside WSL and hides the
+  Windows driver from Numba. Remove it (`sudo apt remove libnvidia-compute-<version>`),
+  or start Python with WSL's driver libraries first:
+  `export LD_LIBRARY_PATH=/usr/lib/wsl/lib:$(dirname $(ls /usr/lib/wsl/drivers/*/libnvidia-ptxjitcompiler.so.1 | head -1))`.
+  PyTorch is not affected.
+- **nuScenes v1.0-mini:** the nuScenes metric takes the dataset version from
+  the dataset's metainfo, which says `v1.0-trainval`, not from the info
+  file. To test on the mini split, add
+  `--cfg-options test_dataloader.dataset.metainfo.version=v1.0-mini`.
+- **CenterPoint test results vary from run to run** (by about 0.004 NDS on
+  nuScenes-mini): its test pipeline picks 9 of the 10 previous sweeps at
+  random. Pass `--cfg-options randomness.seed=0` for repeatable results.
+
 ## Prerequisites
 
 In this section, we demonstrate how to prepare an environment with PyTorch.
