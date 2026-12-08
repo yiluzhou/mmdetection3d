@@ -254,13 +254,20 @@ def main():
     rows = []
 
     def run_rows(name, model):
-        with torch.no_grad():
-            outs = [
-                summarize(model.test_step(deepcopy(s))[0]) for s in samples
-            ]
-            next_sample = Cycle(samples)
-            ms = median_ms(lambda: model.test_step(deepcopy(next_sample())),
-                           args.warmup, args.iters, on_gpu)
+        try:
+            with torch.no_grad():
+                outs = [
+                    summarize(model.test_step(deepcopy(s))[0]) for s in samples
+                ]
+                next_sample = Cycle(samples)
+                ms = median_ms(
+                    lambda: model.test_step(deepcopy(next_sample())),
+                    args.warmup, args.iters, on_gpu)
+        except Exception as e:  # noqa: BLE001
+            # e.g. PyTorch AMP with naiveSyncBN, which only takes FP32
+            print(f'{name}: failed ({e!r:.200}); skipped', flush=True)
+            rows.append(dict(name=name, error=repr(e)[:200]))
+            return
         rows.append(dict(name=name, model_ms=round(ms, 3), outputs=outs))
         print(f'{name:28s} model {ms:8.3f} ms', flush=True)
 
@@ -309,7 +316,8 @@ def main():
     # comparisons with PyTorch FP32
     ref = rows[0]['outputs']
     for row in rows:
-        row['vs_pytorch'] = compare_all(ref, row.pop('outputs'))
+        if 'outputs' in row:
+            row['vs_pytorch'] = compare_all(ref, row.pop('outputs'))
 
     env = environment(device)
     print(f'\n{args.config}, device {device}, {len(samples)} samples')
@@ -318,6 +326,9 @@ def main():
     print('| ' + ' | '.join(head) + ' |')
     print('|' + '|'.join('---' for _ in head) + '|')
     for r in rows:
+        if 'error' in r:
+            print(f'| {r["name"]} | failed | - |')
+            continue
         print(f'| {r["name"]} | {r["model_ms"]:.2f} | '
               f'{format_comparison(r["vs_pytorch"])} |')
     if args.out:
