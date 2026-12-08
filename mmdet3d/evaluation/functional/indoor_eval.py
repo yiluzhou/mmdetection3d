@@ -278,7 +278,7 @@ def indoor_eval(gt_annos,
         ret_dict[f'mAP_{iou_thresh:.2f}'] = float(
             np.mean(list(ap[i].values())))
 
-        table_columns.append(list(map(float, list(ap[i].values()))))
+        table_columns.append([float(v[0]) for v in ap[i].values()])
         table_columns[-1] += [ret_dict[f'mAP_{iou_thresh:.2f}']]
         table_columns[-1] = [f'{x:.4f}' for x in table_columns[-1]]
 
