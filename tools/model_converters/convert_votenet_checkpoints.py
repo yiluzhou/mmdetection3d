@@ -76,7 +76,7 @@ def main():
     (before v0.6.0) to the latest one.
     """
     args = parse_args()
-    checkpoint = torch.load(args.checkpoint)
+    checkpoint = torch.load(args.checkpoint, weights_only=False)
     cfg = parse_config(checkpoint['meta']['config'])
     # Build the model and load checkpoint
     model = MODELS.build(

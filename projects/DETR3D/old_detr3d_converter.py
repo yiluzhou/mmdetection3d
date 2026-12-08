@@ -7,7 +7,7 @@ parser.add_argument('src', default='old.pth')
 parser.add_argument('dst', default='new.pth')  # ('training','validation')
 parser.add_argument('--code_size', type=int, default='10')
 args = parser.parse_args()
-model = torch.load(args.src)
+model = torch.load(args.src, weights_only=False)
 code_size = args.code_size
 if model['meta'].get('detr3d_convert_tag') is not None:
     print('this model has already converted!')

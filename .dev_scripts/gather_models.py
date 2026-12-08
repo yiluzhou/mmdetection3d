@@ -69,7 +69,7 @@ def get_model_dataset(log_json_path):
 
 
 def process_checkpoint(in_file, out_file):
-    checkpoint = torch.load(in_file, map_location='cpu')
+    checkpoint = torch.load(in_file, map_location='cpu', weights_only=False)
     # remove optimizer for smaller file size
     if 'optimizer' in checkpoint:
         del checkpoint['optimizer']

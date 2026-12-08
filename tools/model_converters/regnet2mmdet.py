@@ -55,7 +55,7 @@ def convert_reslayer(model_key, model_weight, state_dict, converted_names):
 def convert(src, dst):
     """Convert keys in pycls pretrained RegNet models to mmdet style."""
     # load caffe model
-    regnet_model = torch.load(src)
+    regnet_model = torch.load(src, weights_only=False)
     blobs = regnet_model['model_state']
     # convert to pytorch style
     state_dict = OrderedDict()
