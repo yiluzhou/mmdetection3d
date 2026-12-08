@@ -12,6 +12,9 @@ must be prepared; ``--cfg-options`` changes its location). Each sample goes
 through the test pipeline once (loading the point cloud and its sweeps, or
 the image); then it times:
 
+- **network**: the part that MMDeploy exports, from the preprocessed input
+  (voxels, or the normalized image) on the device to the head outputs:
+  PyTorch, or the backend model through MMDeploy's wrapper;
 - **model**: from the collated sample to the decoded 3D boxes, that is the
   data preprocessor (voxelization for voxel models), the network and the box
   decoding with NMS, per sample. For backend models only the network runs in
@@ -185,6 +188,41 @@ def format_comparison(c):
 COMPARISON_HEADER = ('vs PyTorch FP32: boxes matched / median, 99th pct box '
                      'diff / max score diff')
 
+
+def pytorch_net(model):
+    """The network MMDeploy exports, from the preprocessed inputs to the head
+    outputs."""
+    if hasattr(model, 'pts_bbox_head'):  # MVX detectors (CenterPoint)
+
+        def run(inputs, samples):
+            feats = model.extract_pts_feat(
+                inputs['voxels'],
+                points=inputs.get('points'),
+                img_feats=None,
+                batch_input_metas=[s.metainfo for s in samples])
+            return model.pts_bbox_head(feats)
+
+        return run
+    return lambda inputs, samples: model._forward(inputs, samples)
+
+
+def backend_net(backend):
+    """The backend model alone, called as MMDeploy's backend model calls it."""
+    wrapper = backend.wrapper
+
+    def run(inputs, samples):
+        if 'voxels' in inputs:
+            v = inputs['voxels']
+            return wrapper(
+                dict(
+                    voxels=v['voxels'],
+                    num_points=v['num_points'],
+                    coors=v['coors']))
+        return wrapper(dict(input=inputs['imgs']))
+
+    return run
+
+
 # ------------------------------------------------------------ main logic
 
 
@@ -253,7 +291,7 @@ def main():
     samples = load_samples(model_cfg, args.num_samples)
     rows = []
 
-    def run_rows(name, model):
+    def run_rows(name, model, run_net):
         try:
             with torch.no_grad():
                 outs = [
@@ -263,31 +301,48 @@ def main():
                 ms = median_ms(
                     lambda: model.test_step(deepcopy(next_sample())),
                     args.warmup, args.iters, on_gpu)
+                prep = model.data_preprocessor(deepcopy(samples[0]), False)
+                inputs, metas = prep['inputs'], prep['data_samples']
+                net = median_ms(lambda: run_net(inputs, metas), args.warmup,
+                                args.iters, on_gpu)
         except Exception as e:  # noqa: BLE001
             # e.g. PyTorch AMP with naiveSyncBN, which only takes FP32
             print(f'{name}: failed ({e!r:.200}); skipped', flush=True)
             rows.append(dict(name=name, error=repr(e)[:200]))
             return
-        rows.append(dict(name=name, model_ms=round(ms, 3), outputs=outs))
-        print(f'{name:28s} model {ms:8.3f} ms', flush=True)
+        rows.append(
+            dict(
+                name=name,
+                network_ms=round(net, 3),
+                model_ms=round(ms, 3),
+                outputs=outs))
+        print(
+            f'{name:28s} network {net:8.3f} ms   model {ms:8.3f} ms',
+            flush=True)
 
     # PyTorch
     first_cfg = Config.fromfile(osp.join(targets[0][1], 'deploy_cfg.py'))
     task = build_task_processor(model_cfg, first_cfg, device)
     model = task.build_pytorch_model(args.checkpoint).eval().to(device)
-    run_rows('PyTorch FP32', model)
+    run_rows('PyTorch FP32', model, pytorch_net(model))
     if on_gpu and not args.no_amp:
+
+        def amp(fn):
+
+            def wrapped(*a, **k):
+                with torch.autocast('cuda', dtype=torch.float16):
+                    return fn(*a, **k)
+
+            return wrapped
 
         class AmpModel:
 
             def __init__(self, m):
-                self.m = m
+                self.data_preprocessor = m.data_preprocessor
+                self.test_step = amp(m.test_step)
 
-            def test_step(self, data):
-                with torch.autocast('cuda', dtype=torch.float16):
-                    return self.m.test_step(data)
-
-        run_rows('PyTorch AMP (FP16)', AmpModel(model))
+        run_rows('PyTorch AMP (FP16)', AmpModel(model),
+                 amp(pytorch_net(model)))
     model = None
     if on_gpu:
         torch.cuda.empty_cache()
@@ -308,7 +363,8 @@ def main():
             # MMDeploy leaves the backend model's data preprocessor on the
             # CPU; voxelization must run on the backend's device
             backend.data_preprocessor.to(device)
-            run_rows(target + (' + CUDA graph' if graph else ''), backend)
+            run_rows(target + (' + CUDA graph' if graph else ''), backend,
+                     backend_net(backend))
             backend = None
             if on_gpu:
                 torch.cuda.empty_cache()
@@ -322,15 +378,15 @@ def main():
     env = environment(device)
     print(f'\n{args.config}, device {device}, {len(samples)} samples')
     print(', '.join(f'{k} {v}' for k, v in env.items()))
-    head = ['Model', 'Model ms/sample', COMPARISON_HEADER]
+    head = ['Model', 'Network ms', 'Model ms/sample', COMPARISON_HEADER]
     print('| ' + ' | '.join(head) + ' |')
     print('|' + '|'.join('---' for _ in head) + '|')
     for r in rows:
         if 'error' in r:
-            print(f'| {r["name"]} | failed | - |')
+            print(f'| {r["name"]} | failed | failed | - |')
             continue
-        print(f'| {r["name"]} | {r["model_ms"]:.2f} | '
-              f'{format_comparison(r["vs_pytorch"])} |')
+        print(f'| {r["name"]} | {r["network_ms"]:.2f} | '
+              f'{r["model_ms"]:.2f} | {format_comparison(r["vs_pytorch"])} |')
     if args.out:
         with open(args.out, 'w') as f:
             json.dump(
