@@ -45,7 +45,7 @@ class CustomDataset(NuScenesDataset):
 
 class TestCBGSDataset:
 
-    def setup(self):
+    def setup_method(self):
         dataset = NuScenesDataset
         self.dataset = dataset(
             data_root=osp.join(osp.dirname(__file__), '../data/nuscenes'),

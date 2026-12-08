@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 from mmengine import ConfigDict
 
@@ -7,10 +9,11 @@ from mmdet3d.utils.compat_cfg import (compat_imgs_per_gpu, compat_loader_args,
 
 def test_compat_runner_args():
     cfg = ConfigDict(dict(total_epochs=12))
-    with pytest.warns(None) as record:
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter('always')
         cfg = compat_runner_args(cfg)
     assert len(record) == 1
-    assert 'runner' in record.list[0].message.args[0]
+    assert 'runner' in record[0].message.args[0]
     assert 'runner' in cfg
     assert cfg.runner.type == 'EpochBasedRunner'
     assert cfg.runner.max_epochs == cfg.total_epochs
