@@ -1,11 +1,21 @@
+# nuscenes-devkit 1.2.0 pins numpy<2 and Shapely~=2.0.3, but works with
+# NumPy 2 and Shapely 2.1+: install it with
+#   pip install --no-deps nuscenes-devkit==1.2.0
+# after these requirements. Its other dependencies:
+cachetools
+descartes
+fire
 lyft_dataset_sdk
 networkx>=2.5
-numba # you should install numba==0.53.0 if your environment is cuda-9.0
+numba
 numpy
-nuscenes-devkit
 open3d
 plyfile
+pycocotools
+pyquaternion>=0.9.5
 scikit-image
+scikit-learn
+shapely>=2.0
 # by default we also use tensorboard to log results
 tensorboard
 trimesh
