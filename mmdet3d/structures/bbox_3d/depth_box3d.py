@@ -115,7 +115,10 @@ class DepthInstance3DBoxes(BaseInstance3DBoxes):
             rot_mat_T = angle
             rot_sin = rot_mat_T[0, 1]
             rot_cos = rot_mat_T[0, 0]
-            angle = np.arctan2(rot_sin, rot_cos)
+            # NumPy on CPU copies (not __array_wrap__ on tensors), same values
+            angle = rot_sin.new_tensor(
+                np.arctan2(rot_sin.cpu().numpy(),
+                           rot_cos.cpu().numpy()))
             self.tensor[:, 0:3] = self.tensor[:, 0:3] @ rot_mat_T
 
         if self.with_yaw:
