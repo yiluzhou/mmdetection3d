@@ -33,6 +33,18 @@ Checked against MMDetection3D 1.4.0 on Python 3.8 and PyTorch 2.0 (MMCV
   up to 1.25 AP per class and difficulty, because OpenCV 5 resamples images
   slightly differently in `cv2.warpAffine` (7 % of the pixels change by up to
   5 grey levels); fed the same images, the two versions give the same boxes.
+- Short trainings on KITTI (10 epochs): PointPillars
+  (cars) reaches 72.59 3D AP (moderate) on average over two seeds (1.4.0:
+  72.47). SECOND (three classes) reaches 56.19 mean 3D AP (moderate) over
+  eight seeds (1.4.0: 57.40, with seed-to-seed differences of up to 3.3);
+  the data pipeline, the losses and gradients of a training step, the
+  learning-rate schedule and the evaluation are identical, so the small
+  difference comes from GPU arithmetic (spconv 2.3.8 and PyTorch 2.15
+  against spconv 2.3.6 and PyTorch 2.0) and has not been traced further.
+- Interrupted training resumes exactly: a deterministic PointPillars
+  training stopped with Ctrl+C after an epoch, or while it saves a
+  checkpoint, and resumed with `--resume` ends with the same weights,
+  optimizer state and validation results as an uninterrupted one.
 
 There are three ways to set it up; pick one: [Conda](#conda), [uv](#uv)
 or [Docker](#docker).
