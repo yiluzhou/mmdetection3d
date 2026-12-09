@@ -5,10 +5,12 @@ ARG CUDNN="9"
 FROM pytorch/pytorch:${PYTORCH}-cuda${CUDA}-cudnn${CUDNN}-devel
 
 # GitHub account and branches that hold the modernized OpenMMLab repositories:
-# MMDET3D_BRANCH for MMDetection3D, BRANCH for MMEngine, MMCV and MMDetection
+# MMDET3D_BRANCH for MMDetection3D, BRANCH for MMEngine and MMCV,
+# MODERNIZE_BRANCH for MMDetection
 ARG FORK="https://github.com/yiluzhou"
-ARG BRANCH="modernize-2026"
-ARG MMDET3D_BRANCH="modernize-2026"
+ARG BRANCH="optimize-2026"
+ARG MODERNIZE_BRANCH="modernize-2026"
+ARG MMDET3D_BRANCH="optimize-2026"
 
 # GPUs to compile the mmcv operators for; CUDA 13 supports compute
 # capability 7.5 (Turing) and newer. Pass one value, e.g.
@@ -30,6 +32,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends git libglib2.0-
 # Install MMDetection3D and its dependencies from source
 RUN git clone -b ${MMDET3D_BRANCH} ${FORK}/mmdetection3d.git /mmdetection3d
 WORKDIR /mmdetection3d
-RUN FORK=${FORK} BRANCH=${BRANCH} bash .github/workflows/scripts/install_deps.sh \
+RUN FORK=${FORK} BRANCH=${BRANCH} MODERNIZE_BRANCH=${MODERNIZE_BRANCH} bash .github/workflows/scripts/install_deps.sh \
     && pip install --no-cache-dir --no-build-isolation -e . \
     && pip cache purge
