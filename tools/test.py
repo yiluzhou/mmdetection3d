@@ -2,12 +2,27 @@
 import argparse
 import os
 import os.path as osp
+import sys
 
 from mmengine.config import Config, ConfigDict, DictAction
 from mmengine.registry import RUNNERS
 from mmengine.runner import Runner
 
 from mmdet3d.utils import replace_ceph_backend
+
+
+def use_expandable_segments():
+    """Let PyTorch's CUDA allocator grow and shrink its memory segments (less
+    reserved memory for point clouds of different sizes).
+
+    Values in ``PYTORCH_CUDA_ALLOC_CONF`` or ``PYTORCH_ALLOC_CONF`` take
+    precedence; Linux only. See ``tools/train.py``.
+    """
+    names = ('PYTORCH_CUDA_ALLOC_CONF', 'PYTORCH_ALLOC_CONF',
+             'PYTORCH_HIP_ALLOC_CONF')
+    if sys.platform.startswith('linux') and not any(n in os.environ
+                                                    for n in names):
+        os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'
 
 
 # TODO: support fuse_conv_bn and format_only
@@ -97,6 +112,7 @@ def trigger_visualization_hook(cfg, args):
 
 
 def main():
+    use_expandable_segments()
     args = parse_args()
 
     # load config
