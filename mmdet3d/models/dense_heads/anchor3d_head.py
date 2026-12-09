@@ -236,7 +236,7 @@ class Anchor3DHead(Base3DDenseHead, AnchorTrainMixin):
         num_imgs = len(input_metas)
         # since feature map sizes of all images are the same, we only compute
         # anchors for one time
-        multi_level_anchors = self.prior_generator.grid_anchors(
+        multi_level_anchors = self.grid_anchors_cached(
             featmap_sizes, device=device)
         anchor_list = [multi_level_anchors for _ in range(num_imgs)]
         return anchor_list

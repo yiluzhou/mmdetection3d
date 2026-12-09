@@ -96,6 +96,24 @@ class Base3DDenseHead(BaseModule, metaclass=ABCMeta):
         losses = self.loss_by_feat(*loss_inputs)
         return losses
 
+    def grid_anchors_cached(self, featmap_sizes: List[tuple],
+                            device) -> List[Tensor]:
+        """``self.prior_generator.grid_anchors``, computed once per feature map
+        size and device.
+
+        The anchors depend only on the generator's settings, the feature map
+        sizes and the device, so the same tensors are reused instead of being
+        built again on every call (which also waits for the GPU each time).
+        Callers must not modify the returned tensors in place.
+        """
+        key = (tuple(tuple(int(x) for x in size)
+                     for size in featmap_sizes), torch.device(device))
+        cache = self.__dict__.setdefault('_grid_anchors_cache', {})
+        if key not in cache:
+            cache[key] = self.prior_generator.grid_anchors(
+                featmap_sizes, device=device)
+        return list(cache[key])
+
     @abstractmethod
     def loss_by_feat(self, **kwargs) -> dict:
         """Calculate the loss based on the features extracted by the detection
@@ -229,7 +247,7 @@ class Base3DDenseHead(BaseModule, metaclass=ABCMeta):
         assert len(cls_scores) == len(dir_cls_preds)
         num_levels = len(cls_scores)
         featmap_sizes = [cls_scores[i].shape[-2:] for i in range(num_levels)]
-        mlvl_priors = self.prior_generator.grid_anchors(
+        mlvl_priors = self.grid_anchors_cached(
             featmap_sizes, device=cls_scores[0].device)
         mlvl_priors = [
             prior.reshape(-1, self.box_code_size) for prior in mlvl_priors

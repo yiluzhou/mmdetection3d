@@ -194,3 +194,28 @@ class TestAnchor3DHead(TestCase):
         scores_3d = pred_instances.scores_3d
 
         assert (scores_3d > 0.3).all()
+
+    def test_anchor3d_head_cached_anchors(self):
+        """Anchors are computed once per feature map size and device."""
+        head = Anchor3DHead(
+            num_classes=1,
+            in_channels=8,
+            feat_channels=8,
+            anchor_generator=dict(
+                type='Anchor3DRangeGenerator',
+                ranges=[[0, -40.0, -1.78, 70.4, 40.0, -1.78]],
+                sizes=[[3.9, 1.6, 1.56]],
+                rotations=[0, 1.57],
+                reshape_out=False))
+        metas = [dict(), dict()]
+        a = head.get_anchors([(4, 5)], metas, device='cpu')
+        b = head.get_anchors([torch.Size([4, 5])], metas, device='cpu')
+        ref = head.prior_generator.grid_anchors([(4, 5)], device='cpu')
+        self.assertEqual(len(a), 2)
+        self.assertTrue(torch.equal(a[0][0], ref[0]))
+        self.assertIs(a[0][0], b[1][0])
+        c = head.get_anchors([(6, 5)], metas, device='cpu')
+        self.assertTrue(
+            torch.equal(c[0][0],
+                        head.prior_generator.grid_anchors([(6, 5)], 'cpu')[0]))
+        self.assertEqual(c[0][0].shape[1:3], (6, 5))
