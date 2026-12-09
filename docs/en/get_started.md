@@ -1,13 +1,15 @@
 # Get Started
 
-## Python 3.13+ and PyTorch 2.10+ (modernize-2026 branch)
+## Python 3.13+ and PyTorch 2.10+ (optimize-2026 branch)
 
-The `modernize-2026` branch runs on Python 3.13 and 3.14, PyTorch 2.10 to
-2.15, CUDA 13, NumPy 2 and OpenCV 5. The released MMEngine, MMCV and
-MMDetection packages do not support this stack, and MMCV publishes no wheels
-for it, so all three are built from their `modernize-2026` branches. The
-sections after this one describe the older stack and do not apply to this
-branch.
+The `optimize-2026` branch trains and tests faster than `modernize-2026`,
+with the same results; see [Training and test speed](#training-and-test-speed).
+Like `modernize-2026` it runs on Python 3.13 and 3.14, PyTorch 2.10 to 2.15,
+CUDA 13, NumPy 2 and OpenCV 5. The released MMEngine, MMCV and MMDetection
+packages do not support this stack, and MMCV publishes no wheels for it, so
+MMEngine and MMCV are built from their `optimize-2026` branches and
+MMDetection from its `modernize-2026` branch. The sections after this one
+describe the older stack and do not apply to this branch.
 
 Tested combinations (Linux, RTX 3090):
 
@@ -83,11 +85,11 @@ python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda
 export TORCH_CUDA_ARCH_LIST="8.6"   # your GPU
 export MAX_JOBS=8                    # parallel compile jobs; lower it if memory runs out
 pip install -U pip setuptools wheel ninja numpy opencv-python-headless
-pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@modernize-2026"
-FORCE_CUDA=1 pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@modernize-2026"
+pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@optimize-2026"
+FORCE_CUDA=1 pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@optimize-2026"
 pip install --no-build-isolation "mmdet @ git+https://github.com/yiluzhou/mmdetection.git@modernize-2026"
 
-git clone -b modernize-2026 https://github.com/yiluzhou/mmdetection3d.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmdetection3d.git
 cd mmdetection3d
 pip install -r requirements/runtime.txt
 pip install --no-deps nuscenes-devkit==1.2.0
@@ -112,7 +114,7 @@ With a CUDA 13 toolkit installed on the system:
 export CUDA_HOME=/usr/local/cuda-13.4   # or wherever your toolkit is
 export PATH=$CUDA_HOME/bin:$PATH
 
-git clone -b modernize-2026 https://github.com/yiluzhou/mmdetection3d.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmdetection3d.git
 cd mmdetection3d
 uv venv --python 3.13
 source .venv/bin/activate
@@ -121,8 +123,8 @@ uv pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.py
 export TORCH_CUDA_ARCH_LIST="8.6"   # your GPU
 export MAX_JOBS=8
 uv pip install setuptools wheel ninja numpy opencv-python-headless
-uv pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@modernize-2026"
-FORCE_CUDA=1 uv pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@modernize-2026"
+uv pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@optimize-2026"
+FORCE_CUDA=1 uv pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@optimize-2026"
 uv pip install --no-build-isolation "mmdet @ git+https://github.com/yiluzhou/mmdetection.git@modernize-2026"
 uv pip install -r requirements/runtime.txt
 uv pip install --no-deps nuscenes-devkit==1.2.0
@@ -135,12 +137,14 @@ Only Docker and the NVIDIA driver are needed on the host. Set up Docker
 with GPU access as described in MMSegmentation's
 [Docker](https://github.com/yiluzhou/mmsegmentation/blob/modernize-2026/docs/en/get_started.md#docker)
 section, then build the image from the
-[Dockerfile](https://github.com/yiluzhou/mmdetection3d/blob/modernize-2026/docker/Dockerfile)
+[Dockerfile](https://github.com/yiluzhou/mmdetection3d/blob/optimize-2026/docker/Dockerfile)
 (PyTorch 2.15.0, CUDA 13.4), which builds MMEngine, MMCV, MMDetection and
-MMDetection3D from their branches on GitHub:
+MMDetection3D from their branches on GitHub (`MMDET3D_BRANCH` and `BRANCH`,
+for MMEngine and MMCV, default to `optimize-2026`; `MODERNIZE_BRANCH`, for
+MMDetection, to `modernize-2026`):
 
 ```shell
-git clone -b modernize-2026 https://github.com/yiluzhou/mmdetection3d.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmdetection3d.git
 cd mmdetection3d
 docker build -t mmdetection3d --build-arg TORCH_CUDA_ARCH_LIST=8.6 docker/
 docker run --gpus all --shm-size=8g -it \
@@ -181,6 +185,45 @@ Then prepare data as described in [Dataset Preparation](./user_guides/dataset_pr
 and train or test as in [Train and test](./user_guides/train_test.md). To
 run models with ONNX Runtime or TensorRT, see
 [Model Deployment](./user_guides/model_deployment.md).
+
+### Training and test speed
+
+What is faster on the `optimize-2026` branch, by default and with the same
+results (300 deterministic training iterations of PointPillars give
+bit-identical weights, optimizer state and losses on both branches; tests
+give the same metrics, up to spconv, whose sparse convolutions are not
+deterministic on the GPU on either branch):
+
+- **Voxelization:** MMCV's hard voxelization on the GPU groups the points
+  with a sort instead of comparing every point with every other one: about
+  50 times faster (126 -> 2.4 ms for a nuScenes frame of 10 sweeps), with
+  the same voxels, coordinates and point counts.
+- **Anchors:** the anchor heads (PointPillars, SECOND, PartA2, ...) build
+  their anchors once per feature map size instead of for every batch.
+- **Memory:** `tools/train.py` and `tools/test.py` enable PyTorch's
+  expandable CUDA memory segments, unless `PYTORCH_CUDA_ALLOC_CONF` is set
+  (set it to `expandable_segments:False` for the previous behaviour).
+
+On one RTX 3090 with the `tools/train.py` and `tools/test.py` defaults:
+
+| Job                                                       | `modernize-2026` | `optimize-2026` |
+| --------------------------------------------------------- | ---------------- | --------------- |
+| Test PointPillars (3 classes) on KITTI val (3,769 frames) | 137 s            | 110 s           |
+| Test SECOND (3 classes) on KITTI val                      | 167 s            | 164 s           |
+| Test CenterPoint (0.1 voxels) on nuScenes v1.0-mini val   | 35 s             | 27 s            |
+| Train PointPillars (cars, batch 6), time per iteration    | 0.202 s          | 0.182 s         |
+| Train SECOND (3 classes, batch 6), time per iteration     | 0.360 s          | 0.328 s         |
+
+Mixed precision is opt-in, because it changes the numerics: `--amp` trains
+with float16 autocast and dynamic loss scaling (`--amp-dtype bfloat16` uses
+bfloat16, on Ampere or newer GPUs). It makes PointPillars training 26 %
+faster (0.134 s per iteration) and SECOND 7 % (0.304 s), and halves the
+peak memory (5.0 -> 2.5 and 2.9 GB). The 10-epoch KITTI trainings of
+[the checks above](#python-313-and-pytorch-210-optimize-2026-branch) reach
+the same accuracy with `--amp`: PointPillars 72.82 3D AP (cars, moderate;
+two seeds, full precision 72.59), SECOND 56.64 mean 3D AP (four seeds, full
+precision 56.19 over eight). `env_cfg.cudnn_benchmark=True` does not help
+these models and needs much more memory.
 
 ### Notes
 
