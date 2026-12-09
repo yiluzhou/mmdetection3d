@@ -133,10 +133,11 @@ Besides, in version 1.4, MMDetection3D provides [Waymo-mini](https://download.op
 
 ## Installation
 
-**Python 3.13+, PyTorch 2.10+ and CUDA 13:** use the `modernize-2026` branch
-of this fork, with MMEngine, MMCV and MMDetection built from their
-`modernize-2026` branches. See
-[Python 3.13+ and PyTorch 2.10+](docs/en/get_started.md#python-313-and-pytorch-210-modernize-2026-branch)
+**Python 3.13+, PyTorch 2.10+ and CUDA 13:** use the `optimize-2026` branch
+of this fork (faster voxelization, training and testing than
+`modernize-2026`, same results), with MMEngine and MMCV built from their
+`optimize-2026` branches and MMDetection from `modernize-2026`. See
+[Python 3.13+ and PyTorch 2.10+](docs/en/get_started.md#python-313-and-pytorch-210-optimize-2026-branch)
 for Conda, uv and Docker instructions, and
 [Model Deployment](docs/en/user_guides/model_deployment.md) for ONNX Runtime
 and TensorRT. The rest of this section is for the original stack.
