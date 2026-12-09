@@ -22,8 +22,8 @@ ENV MAX_JOBS="8"
 # marked externally managed; installing next to it is intended in this image
 ENV PIP_BREAK_SYSTEM_PACKAGES="1"
 
-# libgl1, libgomp1: opencv-python and open3d need them
-RUN apt-get update && apt-get install -y --no-install-recommends git libglib2.0-0 libgl1 libgomp1 \
+# libgl1, libgomp1, libusb-1.0-0: opencv-python and open3d need them
+RUN apt-get update && apt-get install -y --no-install-recommends git libglib2.0-0 libgl1 libgomp1 libusb-1.0-0 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
