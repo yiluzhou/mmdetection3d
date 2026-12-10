@@ -188,8 +188,10 @@ run models with ONNX Runtime or TensorRT, see
   overlaps with Numba on the GPU. If Numba fails there with
   `CUDA_ERROR_NO_DEVICE` or `Unsupported .version`, a Linux NVIDIA driver
   package (`libnvidia-compute-*`) is installed inside WSL and hides the
-  Windows driver from Numba. Remove it (`sudo apt remove libnvidia-compute-<version>`),
-  or start Python with WSL's driver libraries first:
+  Windows driver from Numba. Ubuntu installs it as a dependency of its CUDA
+  packages (`nvidia-cuda-toolkit`), and removing it alone makes `apt` install
+  another version of it. Instead, start Python with WSL's driver libraries
+  first:
   `export LD_LIBRARY_PATH=/usr/lib/wsl/lib:$(dirname $(ls /usr/lib/wsl/drivers/*/libnvidia-ptxjitcompiler.so.1 | head -1))`.
   PyTorch is not affected.
 - **nuScenes v1.0-mini:** the nuScenes metric takes the dataset version from
